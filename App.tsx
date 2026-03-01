@@ -1,45 +1,40 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
+import React from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { AppProviders } from '@/app/providers/AppProviders';
+import { SessionListScreen } from '@/screens/session-list/SessionListScreen';
+import { SessionDetailsScreen } from '@/screens/session-details/SessionDetailsScreen';
 
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+export type RootStackParamList = {
+  SessionList: undefined;
+  SessionDetails: { id: string };
+};
 
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
+const Stack = createNativeStackNavigator<RootStackParamList>();
 
+function RootNavigator() {
   return (
-    <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
-    </SafeAreaProvider>
-  );
-}
-
-function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
-
-  return (
-    <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
+    <Stack.Navigator>
+      <Stack.Screen
+        name="SessionList"
+        component={SessionListScreen}
+        options={{ title: 'Sessions' }}
       />
-    </View>
+      <Stack.Screen
+        name="SessionDetails"
+        component={SessionDetailsScreen}
+        options={{ title: 'Session Details' }}
+      />
+    </Stack.Navigator>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-});
-
-export default App;
+export default function App() {
+  return (
+    <AppProviders>
+      <NavigationContainer>
+        <RootNavigator />
+      </NavigationContainer>
+    </AppProviders>
+  );
+}

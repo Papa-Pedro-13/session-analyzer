@@ -1,97 +1,150 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Session Analyzer (React Native)
 
-# Getting Started
+## Описание
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+React Native приложение для анализа пользовательских сессий с нестабильным API и неконсистентными данными.
 
-## Step 1: Start Metro
+Проект реализован с акцентом на:
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+- устойчивость к повреждённым данным
+- производительность на больших объёмах
+- корректную навигацию относительно текущего отображения
+- формальную реализацию кластеризации
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+---
 
-```sh
-# Using npm
-npm start
+## Архитектура
 
-# OR using Yarn
-yarn start
-```
+### Технологии
 
-## Step 2: Build and run your app
+- React Native (CLI)
+- TypeScript
+- Redux Toolkit
+- TanStack React Query v5
+- FlashList
+- Zod (runtime validation)
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+---
 
-### Android
+## Data Flow
 
-```sh
-# Using npm
-npm run android
+API → Zod Validation → Normalization → Severity Calculation → UI
 
-# OR using Yarn
-yarn android
-```
+---
 
-### iOS
+## Severity
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+Severity реализована как:
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+- монотонная функция
+- логарифмическое сглаживание (log1p)
+- saturation через exp
+- corrupted сессии усиливаются
 
-```sh
-bundle install
-```
+### Почему log?
 
-Then, and every time you update your native dependencies, run:
+- подавляет выбросы
+- гарантирует монотонность
+- 1000 deadClicks не доминируют над jsError
 
-```sh
-bundle exec pod install
-```
+---
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+## Pending Requests
 
-```sh
-# Using npm
-npm run ios
+Алгоритм:
 
-# OR using Yarn
-yarn ios
-```
+1. Проход по событиям
+2. net.request помечается незавершённым
+3. net.response / error / abort закрывают requestId
+4. Второй проход отмечает pending
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+Edge cases:
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+- request без requestId
+- response без request
+- одинаковые timestamp
+- нестабильный порядок
 
-## Step 3: Modify your app
+---
 
-Now that you have successfully run the app, let's make changes!
+## Таймлайн
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+- Стабильная сортировка (ts + stableIndex)
+- Категоризация:
+  - navigation
+  - ui
+  - network
+  - error
+  - console
+  - performance
+  - unknown
+- Фильтрация дорожек
+- JSON панель безопасна для больших данных
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+---
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
+## Next Navigation
 
-## Congratulations! :tada:
+Работает относительно текущего отображения:
 
-You've successfully run and modified your React Native App. :partying_face:
+- Next session
+- Next error
+- Next failed request
+- Next pending request
 
-### Now what?
+Если элементов нет — корректное UX-сообщение.
 
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
+---
 
-# Troubleshooting
+## Кластеризация
 
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
+### Модель представления
 
-# Learn More
+Сессия представляется как последовательность:
 
-To learn more about React Native, take a look at the following resources:
+category:type
 
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+### Алгоритм
+
+- Longest Common Subsequence (LCS)
+- Similarity = LCS / max(lenA, lenB)
+
+### Diff
+
+Side-by-side визуализация:
+
+A | B
+a | a
+b | b
+c | -
+d | d
+
+Сложность: O(n²)
+
+---
+
+## Устойчивость к неконсистентности
+
+- Zod .catch() fallback
+- Unknown category
+- Защита от undefined
+- UI не падает на вложенных JSON
+
+---
+
+## Известные ограничения
+
+- LCS O(n²) — может быть дорогим для очень длинных сессий
+- Diff демонстрационный (в реальном проекте нужно сравнение со всеми загруженными сессиями)
+- Нет виртуализации JSON
+
+---
+
+## Возможные улучшения
+
+- WebWorker/JSI для LCS
+- Heatmap severity
+- Графическое отображение дорожек
+- Persist состояния Redux
+
+---
